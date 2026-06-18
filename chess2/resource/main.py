@@ -371,8 +371,7 @@ def draw_mode_selection():
         option_font = pygame.font.SysFont("Arial", 32)
         color_font = pygame.font.SysFont("Arial", 28)
 
-    pvp_rect = pygame.Rect(WIDTH // 2 - 160, HEIGHT // 2 - 90, 320, 70)
-    pve_rect = pygame.Rect(WIDTH // 2 - 160, HEIGHT // 2 + 0, 320, 70)
+    pve_rect = pygame.Rect(WIDTH // 2 - 160, HEIGHT // 2 - 45, 320, 70)
 
     white_rect = pygame.Rect(WIDTH // 2 - 160, HEIGHT // 2 + 120, 150, 60)
     black_rect = pygame.Rect(WIDTH // 2 + 10, HEIGHT // 2 + 120, 150, 60)
@@ -424,8 +423,7 @@ def draw_mode_selection():
         # Line divider
         pygame.draw.line(win, (100, 100, 100), (WIDTH // 2 - 170, HEIGHT // 2 - 100), (WIDTH // 2 + 170, HEIGHT // 2 - 100), 2)
 
-        # Nút PvP và PvE
-        pvp_hover = draw_button(pvp_rect, "Player vs Player", option_font, (70, 130, 200), (90, 170, 250), (255, 255, 255), mouse_pos)
+        # Chỉ hiển thị chế độ người chơi với bot
         pve_hover = draw_button(pve_rect, "Player vs Bot", option_font, (80, 160, 110), (110, 200, 130), (255, 255, 255), mouse_pos)
 
         if choose_color:
@@ -441,11 +439,7 @@ def draw_mode_selection():
                 exit()
             elif event.type == pygame.MOUSEBUTTONDOWN:
                 if not choose_color:
-                    if pvp_hover:
-                        bot_enabled = False
-                        player_side = None
-                        running = False
-                    elif pve_hover:
+                    if pve_hover:
                         choose_color = True
                 else:
                     if white_hover:
@@ -460,7 +454,7 @@ def draw_mode_selection():
         pygame.display.update()
         clock.tick(60)
 
-    return 'PvE' if player_side else 'PvP', player_side
+    return 'PvE', player_side
 
 def save_state():
     history_stack.append({

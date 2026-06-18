@@ -67,10 +67,11 @@ Sau khi cài đặt đầy đủ các thư viện, bạn làm theo các bước 
 Dự án được thực hiện bởi nhóm sinh viên với các thành viên:
 | Họ và Tên             |   MSSV   |
 |-----------------------|----------|
-| Lý Hồng Phúc          | 20235192 |
-| Nguyễn Đình Lâm Phúc  | 20235193 |
-| Nguyễn Hoài Nam       | 20235175 |
-| Lê Tuấn Minh          | 20235160 | 
+| Đàm Đức Huy           | 20235747 |
+| Nguyễn Anh Tuấn       | 20235861 |
+| Nguyễn Trí Dũng       | 20235687 |
+| Vũ Minh Hải           | 20235703 | 
+| Nguyễn Tiến Đạt       | 20235675 | 
 
 ## Cấu trúc dự án
 ```bash
