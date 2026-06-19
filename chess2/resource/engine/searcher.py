@@ -67,10 +67,6 @@ class Search:
         moves = self.move_ordering.order_moves(moves, 0, board=board)
 
         for move in moves:
-            # Bỏ qua nước ăn lỗ theo SEE
-            if self.move_ordering.see(board, move[1], move[0]) < 0:
-                continue
-
             new_board = board.make_copy_and_apply(move)
             score = -self.quiescence_search(new_board, -beta, -alpha, depth - 1)
 
@@ -137,10 +133,6 @@ class Search:
         last_move = board.last_move
 
         for i, move in enumerate(moves):
-            # Skip nếu capture xấu theo SEE
-            if board.is_capture(move) and self.move_ordering.see(board, move[1], move[0]) < 0:
-                continue
-
             new_board = board.make_copy_and_apply(move)
             new_hash = self.zobrist.hash(new_board)
             self.repetition_table.push(new_hash)

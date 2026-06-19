@@ -218,18 +218,18 @@ class MoveOrdering:
         return piece and piece[1] == 'K'
 
     def see(self, board, to_sq, from_sq, depth_limit=5):
-        # Simplified SEE to prevent recursion loops
+        # Lightweight capture value used for ordering. It is intentionally
+        # conservative; the search should not discard legal captures from here.
         piece = board.get_piece(from_sq)
         if not piece:
             return 0
 
         value = {
-            'P': 100, 'N': 320, 'B': 330, 'R': 500, 'Q': 950, 'K': 20000,
-            'p': 100, 'n': 320, 'b': 330, 'r': 500, 'q': 950, 'k': 20000,
+            'P': 100, 'N': 320, 'B': 330, 'R': 500, 'Q': 950, 'K': 0,
+            'p': 100, 'n': 320, 'b': 330, 'r': 500, 'q': 950, 'k': 0,
         }
 
-        attacker_value = value.get(piece[1], 0)
         target_piece = board.get_piece(to_sq)
         victim_value = value.get(target_piece[1], 0) if target_piece else 0
 
-        return victim_value - attacker_value
+        return victim_value

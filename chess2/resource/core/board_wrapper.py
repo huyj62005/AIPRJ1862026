@@ -4,11 +4,12 @@ from core.magic_bitboards import get_bishop_attacks, get_rook_attacks
 import copy
 
 class BoardWrapper:
-    def __init__(self, board_array, castling_rights, turn, last_move):
+    def __init__(self, board_array, castling_rights, turn, last_move, ply_count=0):
         self.board_array = [row[:] for row in board_array]
         self.castling_rights = castling_rights
         self.turn = turn
         self.last_move = last_move
+        self.ply_count = ply_count
         self.en_passant_square = -1
         self._init_bitboards()
 
@@ -29,33 +30,42 @@ class BoardWrapper:
                     self.occupied[color] |= (1 << sq)
                     self.all_occupied |= (1 << sq)
 
+    def _color_key(self, color):
+        if isinstance(color, bool):
+            return 'w' if color else 'b'
+        if color in (0, 'w', 'white'):
+            return 'w'
+        if color in (1, 'b', 'black'):
+            return 'b'
+        raise ValueError(f"Invalid color: {color}")
+
     def get_pawn_bitboard(self, color):
-        return self.piece_bitboards['w' if color == 0 else 'b']['P']
+        return self.piece_bitboards[self._color_key(color)]['P']
 
     def get_knights(self, color):
-        return self.piece_bitboards['w' if color == 0 else 'b']['N']
+        return self.piece_bitboards[self._color_key(color)]['N']
 
     def get_bishops(self, color):
-        return self.piece_bitboards['w' if color == 0 else 'b']['B']
+        return self.piece_bitboards[self._color_key(color)]['B']
 
     def get_rooks(self, color):
-        return self.piece_bitboards['w' if color == 0 else 'b']['R']
+        return self.piece_bitboards[self._color_key(color)]['R']
 
     def get_queens(self, color):
-        return self.piece_bitboards['w' if color == 0 else 'b']['Q']
+        return self.piece_bitboards[self._color_key(color)]['Q']
 
     def get_king(self, color):
-        return self.piece_bitboards['w' if color == 0 else 'b']['K']
+        return self.piece_bitboards[self._color_key(color)]['K']
 
     def get_occupied(self, color):
-        return self.occupied['w' if color == 0 else 'b']
+        return self.occupied[self._color_key(color)]
 
     def get_all_occupied(self):
         return self.all_occupied
 
     def get_piece_bitboard(self, color, piece_type):
         piece_map = {1: 'P', 2: 'N', 3: 'B', 4: 'R', 5: 'Q', 6: 'K'}
-        return self.piece_bitboards['w' if color == 0 else 'b'][piece_map[piece_type]]
+        return self.piece_bitboards[self._color_key(color)][piece_map[piece_type]]
 
     def king_square(self, color):
         king_bb = self.get_king(color)
@@ -104,7 +114,7 @@ class BoardWrapper:
         # Trường hợp đặc biệt: Null Move Pruning
         if move == ("null", "null"):
             new_board = [row[:] for row in self.board_array]
-            wrapped = BoardWrapper(new_board, copy.deepcopy(self.castling_rights), 'b' if self.turn == 'w' else 'w', self.last_move)
+            wrapped = BoardWrapper(new_board, copy.deepcopy(self.castling_rights), 'b' if self.turn == 'w' else 'w', self.last_move, self.ply_count)
             wrapped._init_bitboards()  # Đảm bảo bitboards được cập nhật
             return wrapped
 
@@ -164,7 +174,7 @@ class BoardWrapper:
         new_turn = 'b' if self.turn == 'w' else 'w'
 
         # Tạo đối tượng mới và cập nhật lại bitboards
-        wrapped = BoardWrapper(new_board, castling, new_turn, last)
+        wrapped = BoardWrapper(new_board, castling, new_turn, last, self.ply_count + 1)
         print(f"[DEBUG] make_copy_and_apply(): self.turn = {self.turn}, new turn = {new_turn}")
         wrapped._init_bitboards()
         return wrapped
@@ -183,8 +193,8 @@ class BoardWrapper:
         return self.en_passant_square
     
     def get_all_pieces_of_color(self, color):
-        """Return bitboard of all pieces of one color: 0 = white, 1 = black"""
-        color_key = 'w' if color == 0 else 'b'
+        """Return bitboard of all pieces of one color."""
+        color_key = self._color_key(color)
         result = 0
         for piece in self.piece_bitboards[color_key].values():
             result |= piece

@@ -102,6 +102,7 @@ promoting_pawn = None  # Lưu trữ vị trí quân tốt cần phong cấp
 promotion_pieces = ['Q', 'R', 'B', 'N']  # Các loại quân có thể phong cấp thành
 history_stack = []
 redo_stack = []
+ply_count = 0
 
 # Variables for game state
 selected_piece = None
@@ -111,27 +112,49 @@ game_over = False
 winner = None
 bot_thinking = False
 bot = None
+game_mode = None
+player_side = 'w'
+bot_side = 'b'
+
+def current_turn_color():
+    return 'w' if turn else 'b'
+
+def is_board_flipped():
+    return game_mode == 'PvE' and player_side == 'b'
+
+def board_to_screen_pos(file, rank):
+    if is_board_flipped():
+        return 7 - file, 7 - rank
+    return file, rank
+
+def screen_to_board_pos(file, rank):
+    if is_board_flipped():
+        return 7 - file, 7 - rank
+    return file, rank
 
 def highlight_last_move():
     if last_move:
         (start_file, start_rank), (end_file, end_rank) = last_move
+        start_file, start_rank = board_to_screen_pos(start_file, start_rank)
+        end_file, end_rank = board_to_screen_pos(end_file, end_rank)
         highlight_surface = pygame.Surface((SQUARE_SIZE, SQUARE_SIZE), pygame.SRCALPHA)
         highlight_surface.fill((255, 255, 0, 100)) 
         win.blit(highlight_surface, (start_file * SQUARE_SIZE, start_rank * SQUARE_SIZE))
         win.blit(highlight_surface, (end_file * SQUARE_SIZE, end_rank * SQUARE_SIZE))
 
 def draw_board():
-    for file in range(8):
-        for rank in range(8):
+    for screen_file in range(8):
+        for screen_rank in range(8):
+            file, rank = screen_to_board_pos(screen_file, screen_rank)
             is_light_square = (file + rank) % 2 == 0
             color = LIGHT_COLOR if is_light_square else DARK_COLOR
-            pygame.draw.rect(win, color, (file * SQUARE_SIZE, rank * SQUARE_SIZE, SQUARE_SIZE, SQUARE_SIZE))
+            pygame.draw.rect(win, color, (screen_file * SQUARE_SIZE, screen_rank * SQUARE_SIZE, SQUARE_SIZE, SQUARE_SIZE))
             
             # Vẽ highlight cho các ô có thể di chuyển
             if selected_piece and (file, rank) in valid_moves:
                 highlight = pygame.Surface((SQUARE_SIZE, SQUARE_SIZE), pygame.SRCALPHA)
                 highlight.fill(highlight_color)
-                win.blit(highlight, (file * SQUARE_SIZE, rank * SQUARE_SIZE))
+                win.blit(highlight, (screen_file * SQUARE_SIZE, screen_rank * SQUARE_SIZE))
             
             piece_code = initial_board[rank][file]
             if piece_code:
@@ -140,7 +163,7 @@ def draw_board():
                 color_name = 'white' if color_prefix == 'w' else 'black'
                 piece_key = f"{color_name}_{piece_name}"
                 if piece_key in pieces:
-                    win.blit(pieces[piece_key], (file * SQUARE_SIZE, rank * SQUARE_SIZE))
+                    win.blit(pieces[piece_key], (screen_file * SQUARE_SIZE, screen_rank * SQUARE_SIZE))
     
     # Vẽ highlight nước đi gần nhất
     highlight_last_move()                
@@ -150,9 +173,11 @@ def draw_board():
         draw_promotion_menu(pawn_color)
 
     for i in range(8):
-        rank_text = FONT.render(str(8 - i), True, TEXT_COLOR)
+        rank_label = str(i + 1) if is_board_flipped() else str(8 - i)
+        file_label = chr(104 - i) if is_board_flipped() else chr(97 + i)
+        rank_text = FONT.render(rank_label, True, TEXT_COLOR)
         win.blit(rank_text, (5, i * SQUARE_SIZE + 5))
-        file_text = FONT.render(chr(97 + i), True, TEXT_COLOR)
+        file_text = FONT.render(file_label, True, TEXT_COLOR)
         win.blit(file_text, (i * SQUARE_SIZE + SQUARE_SIZE - 20, HEIGHT - 25))
 
 def display_game_result(winner):
@@ -178,7 +203,7 @@ def display_game_result(winner):
 # Function to get the square at the mouse position
 def get_square_at_pos(mouse_pos):
     x, y = mouse_pos
-    return x // SQUARE_SIZE, y // SQUARE_SIZE
+    return screen_to_board_pos(x // SQUARE_SIZE, y // SQUARE_SIZE)
 
 def update_castling_rights(piece_moved, start_pos):
     global castling_rights
@@ -223,13 +248,14 @@ def handle_promotion(piece_type):
         turn = not turn
 
 def move_piece(start_pos, end_pos):
-    global castling_rights, turn, last_move, promoting_pawn
+    global castling_rights, turn, last_move, promoting_pawn, ply_count
     save_state()
     history_stack.append({
         'board': copy.deepcopy(initial_board),
         'turn': turn,
         'castling_rights': castling_rights,
-        'last_move': last_move
+        'last_move': last_move,
+        'ply_count': ply_count
     })
 
     start_file, start_rank = start_pos
@@ -266,10 +292,12 @@ def move_piece(start_pos, end_pos):
     # Tốt phong cấp
     if piece_moved[1] == 'P' and (end_rank == 0 or end_rank == 7):
         promoting_pawn = (end_file, end_rank)
+        ply_count += 1
         return
 
     # Cập nhật nước đi cuối cùng
     last_move = (start_pos, end_pos)
+    ply_count += 1
 
     # Cập nhật quyền nhập thành
     update_castling_rights(piece_moved, start_pos)
@@ -339,10 +367,12 @@ def undo_move():
 
 def animate_move(start_sq, end_sq, piece):
     frames = 10
-    start_x = start_sq[0] * SQUARE_SIZE
-    start_y = start_sq[1] * SQUARE_SIZE
-    end_x = end_sq[0] * SQUARE_SIZE
-    end_y = end_sq[1] * SQUARE_SIZE
+    start_screen_file, start_screen_rank = board_to_screen_pos(start_sq[0], start_sq[1])
+    end_screen_file, end_screen_rank = board_to_screen_pos(end_sq[0], end_sq[1])
+    start_x = start_screen_file * SQUARE_SIZE
+    start_y = start_screen_rank * SQUARE_SIZE
+    end_x = end_screen_file * SQUARE_SIZE
+    end_y = end_screen_rank * SQUARE_SIZE
 
     delta_x = (end_x - start_x) / frames
     delta_y = (end_y - start_y) / frames
@@ -461,32 +491,35 @@ def save_state():
         'board': copy.deepcopy(initial_board),
         'turn': turn,
         'castling_rights': castling_rights,
-        'last_move': last_move
+        'last_move': last_move,
+        'ply_count': ply_count
     })
     redo_stack.clear()
 
 def undo_move():
-    global initial_board, turn, castling_rights, last_move, promoting_pawn
+    global initial_board, turn, castling_rights, last_move, promoting_pawn, ply_count
     if not history_stack:
         return
     redo_stack.append({
         'board': copy.deepcopy(initial_board),
         'turn': turn,
         'castling_rights': castling_rights,
-        'last_move': last_move
+        'last_move': last_move,
+        'ply_count': ply_count
     })
     prev = history_stack.pop()
     initial_board[:] = copy.deepcopy(prev['board'])
     turn = prev['turn']
     castling_rights = prev['castling_rights']
     last_move = prev['last_move']
+    ply_count = prev.get('ply_count', 0)
     promoting_pawn = None
     move_validator.board = initial_board
     move_validator.castling_rights = castling_rights
     move_validator.last_move = last_move
 
 def redo_move():
-    global initial_board, turn, castling_rights, last_move, promoting_pawn
+    global initial_board, turn, castling_rights, last_move, promoting_pawn, ply_count
     if not redo_stack:
         return
     save_state()
@@ -495,31 +528,36 @@ def redo_move():
     turn = state['turn']
     castling_rights = state['castling_rights']
     last_move = state['last_move']
+    ply_count = state.get('ply_count', ply_count)
     promoting_pawn = None
     move_validator.board = initial_board
     move_validator.castling_rights = castling_rights
     move_validator.last_move = last_move
 
 def main():
-    global selected_piece, selected_pos, turn, valid_moves, promoting_pawn, initial_board, game_over, winner, last_move, bot_thinking
-    global game_mode, bot
+    global selected_piece, selected_pos, turn, valid_moves, promoting_pawn, initial_board, game_over, winner, last_move, bot_thinking, ply_count
+    global game_mode, player_side, bot_side, bot
 
     game_mode, player_side = draw_mode_selection()
     if game_mode == 'PvE':
         bot = ChessBot()
-        turn = (player_side != 'b')  # nếu chọn trắng thì white đi trước
+        bot_side = 'b' if player_side == 'w' else 'w'
+        turn = True
     else:
         bot = None
+        player_side = 'w'
+        bot_side = 'b'
         turn = True
 
     last_move = None
+    ply_count = 0
     
     running = True
     clock = pygame.time.Clock()
 
     while running:
         # Kiểm tra trạng thái game
-        current_color = 'w' if turn else 'b'
+        current_color = current_turn_color()
         if move_validator.is_checkmate(current_color):
             game_over = True
             winner = 'b' if current_color == 'w' else 'w'
@@ -536,15 +574,15 @@ def main():
                     running = False
             continue
 
-        # Bot đi nếu đến lượt đen trong chế độ PvE
-        if game_mode == 'PvE' and not turn and not promoting_pawn and not game_over and not bot_thinking:
+        # Bot moves when its selected side is to move.
+        if game_mode == 'PvE' and current_turn_color() == bot_side and not promoting_pawn and not game_over and not bot_thinking:
             print("[DEBUG] Launching bot thread...")
             bot_thinking = True
 
             def bot_thread():
-                global last_move, promoting_pawn, turn, bot_thinking
+                global last_move, promoting_pawn, turn, bot_thinking, game_over, winner
                 print("[DEBUG] Bot is thinking...")
-                board_wrapper = BoardWrapper(initial_board, castling_rights, turn, last_move)
+                board_wrapper = BoardWrapper(initial_board, castling_rights, current_turn_color(), last_move, ply_count)
                 result = bot.make_move(board_wrapper)
 
                 if result:
@@ -579,6 +617,15 @@ def main():
                     move_validator.board = initial_board
                     move_validator.last_move = last_move
                     print("[DEBUG] Bot has moved.")
+
+                else:
+                    bot_color = current_turn_color()
+                    game_over = True
+                    if move_validator.is_king_in_check(initial_board, bot_color):
+                        winner = 'b' if bot_color == 'w' else 'w'
+                    else:
+                        winner = None
+                    print("[DEBUG] Bot has no legal move.")
 
                 bot_thinking = False
 
@@ -616,9 +663,9 @@ def main():
                 piece_code = initial_board[rank][file]
                 
                 if selected_piece is None:
-                    # Trong PvE, người chơi chỉ được chọn quân trắng khi đến lượt trắng
+                    # In PvE, the player can only move the side chosen on the menu.
                     if (game_mode == 'PvP' and piece_code and ((turn and piece_code[0] == 'w') or (not turn and piece_code[0] == 'b'))) or \
-                       (game_mode == 'PvE' and turn and piece_code and piece_code[0] == 'w'):
+                       (game_mode == 'PvE' and current_turn_color() == player_side and piece_code and piece_code[0] == player_side and not bot_thinking):
                         selected_piece = piece_code
                         selected_pos = (file, rank)
                         valid_moves = move_validator.get_all_valid_moves(selected_pos)
